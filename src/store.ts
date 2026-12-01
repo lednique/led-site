@@ -48,19 +48,29 @@ function loc(en: string, ru: string) {
   return { en, ru };
 }
 
+function asBlockList(value: unknown): Publication["blocks"]["en"] {
+  return Array.isArray(value) ? (value as Publication["blocks"]["en"]) : [];
+}
+
+function asStringList(value: unknown): string[] {
+  return Array.isArray(value) ? (value.filter((v) => typeof v === "string") as string[]) : [];
+}
+
 function rowToPub(row: Row): Publication {
   return {
     id: row.id,
-    createdAt: new Date(row.created_at).getTime(),
-    order: row.sort_order,
+    createdAt: Number.isFinite(new Date(row.created_at).getTime())
+      ? new Date(row.created_at).getTime()
+      : 0,
+    order: typeof row.sort_order === "number" && Number.isFinite(row.sort_order) ? row.sort_order : 0,
     title: loc(row.title_en ?? "", row.title_ru ?? ""),
-    type: row.type,
+    type: row.type === "link" ? "link" : "article",
     color: row.color || "#5A5A5A",
     image: row.image || "",
     url: row.url ?? "",
-    hashtags: row.hashtags ?? [],
+    hashtags: asStringList(row.hashtags),
     enEnabled: row.en_enabled !== false,
-    blocks: { en: row.blocks_en ?? [], ru: row.blocks_ru ?? [] },
+    blocks: { en: asBlockList(row.blocks_en), ru: asBlockList(row.blocks_ru) },
   };
 }
 
@@ -107,16 +117,98 @@ function applySettings(base: SiteData, row: SettingsRow | null): SiteData {
   const pages = mergePages(row.pages ?? b?.pages, base.pages);
   const themeColor = row.theme_color ?? row.themeColor ?? b?.themeColor ?? base.themeColor;
   const splash = b?.splash ?? base.splash;
+  const nav = Array.isArray(row.nav) && row.nav.length ? row.nav : base.nav;
+  const socials = Array.isArray(row.socials) && row.socials.length ? row.socials : base.socials;
   return {
     ...base,
     banner: bannerFromRow(row.banner, base.banner),
-    nav: row.nav?.length ? row.nav : base.nav,
-    socials: row.socials?.length ? row.socials : base.socials,
+    nav,
+    socials,
     favicon: row.favicon || embedded || base.favicon || "",
     themeColor: themeColor ?? base.themeColor,
     splash,
     pages,
   };
+}
+
+/* ——— кэш последнего удачного ответа Supabase ———
+ *
+ * Раньше сайт жил только на ответе базы: любой сбой (сеть, холодный старт
+ * Supabase, RLS, блокировщик) оставлял стартовое пустое состояние
+ * `defaultSite` — пустой баннер, пустая лента, пустое меню. Кэш в
+ * localStorage даёт сайту «последнее известное хорошее» содержимое:
+ * при первом кадре показывается оно, а свежие данные из Supabase
+ * подменяют его, как только база ответила (stale-while-revalidate).
+ * Несохранённые правки панели в кэш не пишем — они живут только в памяти
+ * сессии и не должны переживать перезагрузку.
+ */
+const SITE_CACHE_KEY = "lednique-site-cache";
+
+type CachedSite = { v: number; savedAt: number; data: SiteData };
+
+function isValidSiteData(value: unknown): value is SiteData {
+  if (!value || typeof value !== "object") return false;
+  const d = value as Partial<SiteData>;
+  return (
+    Array.isArray(d.publications) &&
+    Array.isArray(d.nav) &&
+    Array.isArray(d.socials) &&
+    Boolean(d.banner) &&
+    typeof d.banner === "object" &&
+    Boolean(d.pages) &&
+    typeof d.pages === "object"
+  );
+}
+
+function readCachedSite(): SiteData | null {
+  try {
+    const raw = localStorage.getItem(SITE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedSite> | null;
+    if (!parsed || parsed.v !== SITE_VERSION || !isValidSiteData(parsed.data)) return null;
+    // Нормализуем так же, как replaceSite: страницы склеиваем с заводскими,
+    // чтобы старый кэш без новых полей не ломал меню.
+    return {
+      ...defaultSite,
+      ...parsed.data,
+      version: SITE_VERSION,
+      favicon: parsed.data.favicon ?? "",
+      pages: mergePages(parsed.data.pages, defaultSite.pages),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedSite(data: SiteData) {
+  try {
+    const payload: CachedSite = { v: SITE_VERSION, savedAt: Date.now(), data };
+    localStorage.setItem(SITE_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    /* квота localStorage или приватный режим — кэш просто не обновится */
+  }
+}
+
+/** Есть ли в данных что-то, что стоит показывать (не пустой сайт). */
+export function hasSiteContent(data: SiteData): boolean {
+  return Boolean(
+    data.publications.length ||
+      isFilledBanner(data.banner) ||
+      data.nav.length ||
+      data.socials.length ||
+      data.favicon,
+  );
+}
+
+/** Promise с таймаутом: зависший запрос к Supabase не должен вешать загрузчик навсегда. */
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: number | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = window.setTimeout(() => reject(new Error(`${label} не ответила за ${Math.round(ms / 1000)} с`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) window.clearTimeout(timer);
+  });
 }
 
 function signature(data: SiteData): string {
@@ -134,9 +226,13 @@ function signature(data: SiteData): string {
   });
 }
 
-let state: SiteData = defaultSite;
+const cachedSite = readCachedSite();
+let state: SiteData = cachedSite ?? defaultSite;
 let sync: SyncState = {
-  ready: !supabase,
+  // С кэшем показываем сайт сразу (свежие данные подменят его в фоне),
+  // без кэша ждём первого ответа Supabase — иначе лента «выпрыгивает»
+  // пустыми карточками.
+  ready: !supabase || Boolean(cachedSite),
   mode: supabase ? "live" : "local",
   error: null,
   migrated: false,
@@ -306,6 +402,7 @@ async function persistSettings() {
   const first = await supabase.from("site_settings").upsert(payload);
   if (!first.error) {
     setSync({ error: null, mode: "live" });
+    writeCachedSite(state);
     return;
   }
   const fallback = await supabase.from("site_settings").upsert({
@@ -319,6 +416,7 @@ async function persistSettings() {
     return;
   }
   setSync({ error: null, mode: "live" });
+  writeCachedSite(state);
 }
 
 /**
@@ -370,6 +468,7 @@ async function persistPublication(pub: Publication) {
   const { error } = await supabase.from("publications").upsert(pubToRow(readyPub));
   if (error) throw error;
   setSync({ error: null, mode: "live" });
+  writeCachedSite(state);
 }
 
 function errorMessage(error: unknown): string {
@@ -445,6 +544,7 @@ export async function removePublication(id: string): Promise<boolean> {
 
     replaceSite({ ...state, publications: state.publications.filter((p) => p.id !== id) });
     setSync({ error: null, mode: "live" });
+    writeCachedSite(state);
     return true;
   } catch (error) {
     setSync({ error: errorMessage(error), mode: "offline" });
@@ -462,27 +562,113 @@ export function movePublication(id: string, dir: -1 | 1) {
   next.splice(j, 0, item);
   const mapped = next.map((p, index) => ({ ...p, order: index }));
   replaceSite({ ...state, publications: mapped });
+  writeCachedSite(state);
   if (supabase) {
     void Promise.all(mapped.map((p) => supabase!.from("publications").update({ sort_order: p.order }).eq("id", p.id)));
   }
 }
 
-async function fetchRemote(): Promise<{ settings: SettingsRow | null; pubs: Row[]; error: string | null }> {
-  if (!supabase) return { settings: null, pubs: [], error: null };
+type RemoteResult = {
+  settings: SettingsRow | null;
+  pubs: Row[];
+  settingsError: string | null;
+  pubsError: string | null;
+  /** Ошибка, только если не ответила ни одна часть. */
+  error: string | null;
+};
+
+const FETCH_TIMEOUT_MS = 8000;
+const FETCH_ATTEMPTS = 3;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+/** Один запрос к базе: никогда не бросает, таймаут превращается в ошибку. */
+async function fetchRemoteOnce(): Promise<RemoteResult> {
+  if (!supabase) return { settings: null, pubs: [], settingsError: null, pubsError: null, error: null };
+  // PostgrestBuilder — thenable, а не настоящий Promise, поэтому оборачиваем
+  // запросы в async-функции: await внутри них разворачивает билдер в ответ.
   const [settingsRes, pubsRes] = await Promise.all([
-    supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-    supabase.from("publications").select("*").order("created_at", { ascending: false }),
+    withTimeout(
+      (async () => supabase.from("site_settings").select("*").eq("id", 1).maybeSingle())(),
+      FETCH_TIMEOUT_MS,
+      "Настройки",
+    ).catch((e: unknown) => ({ data: null, error: { message: errorMessage(e) } as { message: string } })),
+    withTimeout(
+      (async () => supabase.from("publications").select("*").order("created_at", { ascending: false }))(),
+      FETCH_TIMEOUT_MS,
+      "Публикации",
+    ).catch((e: unknown) => ({ data: null, error: { message: errorMessage(e) } as { message: string } })),
   ]);
-  const error = settingsRes.error?.message || pubsRes.error?.message || null;
+  const settingsError = settingsRes.error?.message ?? null;
+  const pubsError = pubsRes.error?.message ?? null;
   return {
     settings: (settingsRes.data as SettingsRow | null) ?? null,
     pubs: (pubsRes.data as Row[] | null) ?? [],
-    error,
+    settingsError,
+    pubsError,
+    error: settingsError && pubsError ? settingsError : null,
   };
 }
 
+/**
+ * Загрузка из Supabase с повторами: временный сбой (сеть, холодный старт,
+ * 502, лимит) не должен оставлять сайт пустым. Повторяем, пока не ответит
+ * хотя бы одна часть; если ответила только одна — берём её, а вторую часть
+ * оставляем из кэша/текущего состояния, а не затираем пустым.
+ */
+async function fetchRemote(): Promise<RemoteResult> {
+  let last: RemoteResult = { settings: null, pubs: [], settingsError: null, pubsError: null, error: null };
+  for (let attempt = 0; attempt < FETCH_ATTEMPTS; attempt++) {
+    if (attempt > 0) await sleep(800 * 2 ** (attempt - 1));
+    last = await fetchRemoteOnce();
+    if (!last.error) return last;
+  }
+  return last;
+}
+
 function remoteHasContent(settings: SettingsRow | null, pubs: Row[]): boolean {
-  return pubs.length > 0 || isFilledBanner(settings?.banner) || Boolean(settings?.favicon);
+  return (
+    pubs.length > 0 ||
+    isFilledBanner(settings?.banner) ||
+    Boolean(settings?.favicon) ||
+    Boolean(settings?.nav?.length) ||
+    Boolean(settings?.socials?.length)
+  );
+}
+
+function safeRowToPub(row: Row): Publication | null {
+  try {
+    if (!row || typeof row.id !== "string" || !row.id) return null;
+    return rowToPub(row);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Применяет ответ Supabase к состоянию. Возвращает true, если данные применены.
+ * Полностью пустой ответ при непустом текущем сайте — почти всегда сбой
+ * (RLS вернул пусто, база не ответила как надо), а не намеренное удаление
+ * всего содержимого одним махом: в этом случае сайт не трогаем.
+ */
+function applyRemote(settings: SettingsRow | null, pubs: Row[], base: SiteData): boolean {
+  if (!remoteHasContent(settings, pubs) && hasSiteContent(state)) {
+    setSync({
+      ready: true,
+      mode: "offline",
+      error: "База вернула пустой ответ — показываем последние сохранённые данные",
+    });
+    return false;
+  }
+  const next = {
+    ...applySettings(base, settings),
+    publications: pubs.map(safeRowToPub).filter((p): p is Publication => Boolean(p)),
+  };
+  replaceSite(next);
+  writeCachedSite(state);
+  return true;
 }
 
 export async function hydrateFromSupabase() {
@@ -491,45 +677,95 @@ export async function hydrateFromSupabase() {
     return;
   }
 
-  const { settings, pubs, error } = await fetchRemote();
+  try {
+    const { settings, pubs, settingsError, pubsError, error } = await fetchRemote();
 
-  if (error) {
-    setSync({ ready: true, mode: "offline", error, migrated: false });
-    return;
+    // Пока шёл запрос, в панели могли появиться несохранённые правки —
+    // их ответ базы затирать нельзя.
+    if (sync.dirty) {
+      setSync({ ready: true });
+      return;
+    }
+
+    if (error) {
+      // Не ответила ни одна часть: показываем кэш (или пустое состояние при
+      // первом визите), но не затираем его пустым ответом.
+      setSync({ ready: true, mode: "offline", error, migrated: false });
+      return;
+    }
+
+    // Частичный отказ: одну часть берём из базы, вторую — из текущего
+    // состояния, чтобы сбой настроек не стирал ленту и наоборот.
+    if (settingsError || pubsError) {
+      const next = {
+        ...applySettings(settingsError ? state : defaultSite, settingsError ? null : settings),
+        publications: pubsError ? state.publications : pubs.map(safeRowToPub).filter((p): p is Publication => Boolean(p)),
+      };
+      replaceSite(next);
+      writeCachedSite(state);
+      setSync({ ready: true, mode: "offline", error: settingsError || pubsError, migrated: false });
+      return;
+    }
+
+    // База — единственный источник правды: ничего не публикуем в Supabase
+    // автоматически. Данные меняются только кнопкой «Сохранить» и кнопкой
+    // «Удалить» в панели управления.
+    if (applyRemote(settings, pubs, defaultSite)) {
+      setSync({ ready: true, mode: "live", error: null, migrated: false });
+    }
+  } catch (e) {
+    // Никогда не оставляем сайт в вечной загрузке: даже неожиданное
+    // исключение переводит его в офлайн с кэшем.
+    setSync({ ready: true, mode: "offline", error: errorMessage(e), migrated: false });
   }
-
-  // База — единственный источник правды: ничего не читаем из localStorage и
-  // ничего не публикуем в Supabase автоматически. Данные меняются только
-  // кнопкой «Сохранить» и кнопкой «Удалить» в панели управления.
-  const next = { ...applySettings(defaultSite, settings), publications: pubs.map(rowToPub) };
-  replaceSite(next);
-  setSync({ ready: true, mode: "live", error: null, migrated: false });
 }
 
 export async function refreshFromSupabase() {
   if (!supabase || !sync.ready) return;
   // В панели есть несохранённые правки — не затираем их данными с сервера.
   if (sync.dirty) return;
-  const { settings, pubs, error } = await fetchRemote();
-  if (error) {
-    setSync({ error, mode: "offline" });
-    return;
+  try {
+    const { settings, pubs, settingsError, pubsError, error } = await fetchRemote();
+    if (sync.dirty) return;
+    if (error) {
+      setSync({ error, mode: "offline" });
+      return;
+    }
+    if (settingsError || pubsError) {
+      const next = {
+        ...applySettings(state, settingsError ? null : settings),
+        publications: pubsError ? state.publications : pubs.map(safeRowToPub).filter((p): p is Publication => Boolean(p)),
+      };
+      replaceSite(next);
+      writeCachedSite(state);
+      setSync({ error: settingsError || pubsError, mode: "offline" });
+      return;
+    }
+    if (applyRemote(settings, pubs, state)) {
+      setSync({ error: null, mode: "live" });
+    }
+  } catch (e) {
+    setSync({ error: errorMessage(e), mode: "offline" });
   }
-  if (!remoteHasContent(settings, pubs)) {
-    replaceSite(applySettings(state, settings));
-    setSync({ error: null, mode: "live" });
-    return;
-  }
-  replaceSite({
-    ...applySettings(state, settings),
-    publications: pubs.map(rowToPub),
+}
+
+/** Ручной повтор загрузки (кнопка на экране ошибки / в офлайн-плашке). */
+export function retrySiteLoad(): void {
+  if (!supabase) return;
+  void hydrateFromSupabase().then(() => {
+    subscribeRealtime();
   });
-  setSync({ error: null, mode: "live" });
 }
 
 function subscribeRealtime() {
   const client = supabase;
   if (!client) return () => undefined;
+  // Одна подписка на приложение: повторный вызов сначала снимает старую,
+  // иначе после ручного повтора загрузки события приходили бы дважды.
+  if (realtimeChannel) {
+    void client.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
   const channel = client
     .channel("lednique-live")
     .on("postgres_changes", { event: "*", schema: "public", table: "site_settings" }, (payload) => {
@@ -539,24 +775,34 @@ function subscribeRealtime() {
       // изменениями с других устройств.
       if (sync.dirty) return;
       replaceSite(applySettings(state, row));
+      writeCachedSite(state);
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "publications" }, (payload) => {
       if (payload.eventType === "DELETE") {
         const id = (payload.old as { id?: string } | null)?.id;
         if (!id) return;
         replaceSite({ ...state, publications: state.publications.filter((p) => p.id !== id) });
+        writeCachedSite(state);
         return;
       }
       const row = payload.new as Row | null;
       if (!row?.id) return;
-      const pub = rowToPub(row);
+      const pub = safeRowToPub(row);
+      if (!pub) return;
       const exists = state.publications.some((p) => p.id === pub.id);
       replaceSite({
         ...state,
         publications: exists ? state.publications.map((p) => (p.id === pub.id ? pub : p)) : [pub, ...state.publications],
       });
+      writeCachedSite(state);
     })
-    .subscribe();
+    .subscribe((status) => {
+      // Realtime упал (сеть, лимит подключений): не ждём молча — один раз
+      // перечитываем базу обычным запросом, чтобы лента не устаревала.
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        void refreshFromSupabase();
+      }
+    });
   realtimeChannel = channel;
   return () => {
     void client.removeChannel(channel);
@@ -568,16 +814,42 @@ export function useHydrateSite() {
   useEffect(() => {
     let cancelled = false;
     let stopRealtime = () => undefined as void;
-    void hydrateFromSupabase().then(() => {
+    let retryTimer: number | undefined;
+    let attempts = 0;
+    const MAX_ATTEMPTS = 5;
+
+    const run = async () => {
+      await hydrateFromSupabase();
       if (cancelled) return;
       stopRealtime = subscribeRealtime();
-    });
+      // Неудачная загрузка без кэша: пробуем ещё раз с паузой, пока сеть
+      // не вернётся. С кэшем сайт уже виден — повтор идёт в фоне.
+      if (sync.mode === "offline" && attempts < MAX_ATTEMPTS) {
+        attempts += 1;
+        const delay = Math.min(2000 * 2 ** (attempts - 1), 15000);
+        retryTimer = window.setTimeout(() => {
+          if (!cancelled) void run();
+        }, delay);
+      }
+    };
+
+    void run();
+
+    // Сеть вернулась — повторяем сразу, не дожидаясь таймера.
+    const onOnline = () => {
+      attempts = 0;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      if (!cancelled) void run();
+    };
+    window.addEventListener("online", onOnline);
 
     // Данные обновляются через realtime-подписку Supabase, поэтому больше не
     // принуждаем страницу к повторной загрузке при возврате во вкладку или при
     // фокусе окна: это выглядело как «сайт перезапускается».
     return () => {
       cancelled = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      window.removeEventListener("online", onOnline);
       stopRealtime();
     };
   }, []);

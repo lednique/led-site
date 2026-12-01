@@ -10,7 +10,7 @@ import { useI18n } from "../i18n";
 import { resolveSrc } from "../media";
 import { privacyPublication } from "../privacy";
 import { useRegion } from "../region";
-import { useSite, useSiteReady, visiblePublications } from "../store";
+import { hasSiteContent, retrySiteLoad, useSite, useSiteReady, useSyncState, visiblePublications } from "../store";
 import type { Localized, MenuPageKey, PageContent, Publication } from "../types";
 
 const MENU_KEYS = new Set<string>(MENU_PAGES.map((p) => p.key));
@@ -35,6 +35,7 @@ function pageAsPublication(key: MenuPageKey, content: PageContent, label: Locali
 export function SitePage() {
   const data = useSite();
   const ready = useSiteReady();
+  const sync = useSyncState();
   // Регион (ru / global) определяем до показа ленты: блоки «Соцсети» и
   // «Заказать работу» отличаются в двух версиях, и переключение на глазах
   // у посетителя выглядело бы как мерцание.
@@ -193,12 +194,47 @@ export function SitePage() {
     };
   }, [open]);
 
-  if (!ready || !cardsReady || regionPending) {
+  if (!ready) {
+    return <SiteLoader />;
+  }
+
+  // База не ответила и кэша нет: вместо пустой страницы — экран ошибки
+  // с кнопкой повтора. С кэшем сайт ниже показывается как обычно.
+  if (sync.mode === "offline" && !hasSiteContent(data)) {
+    return (
+      <div className="site-error" role="alert">
+        <p className="site-error-title">{t("Couldn’t load the site", "Не удалось загрузить сайт")}</p>
+        <p className="site-error-text">
+          {sync.error
+            ? t(`Connection problem: ${sync.error}`, `Проблема с подключением: ${sync.error}`)
+            : t("Check your connection and try again.", "Проверьте подключение и попробуйте снова.")}
+        </p>
+        <button type="button" className="site-error-retry" onClick={retrySiteLoad}>
+          {t("Try again", "Попробовать снова")}
+        </button>
+      </div>
+    );
+  }
+
+  if (!cardsReady || regionPending) {
     return <SiteLoader />;
   }
 
   return (
     <div className="page">
+      {sync.mode === "offline" && (
+        <div className="offline-note" role="status">
+          <span>
+            {t(
+              "You’re offline — showing the last saved version.",
+              "Нет связи с базой — показываем последнюю сохранённую версию.",
+            )}
+          </span>
+          <button type="button" className="offline-note-retry" onClick={retrySiteLoad}>
+            {t("Retry", "Повторить")}
+          </button>
+        </div>
+      )}
       <div className={`site${menuOpen ? " menu-open" : ""}`}>
         {!open && <Banner data={data.banner} variant="hero" />}
         {/* Кнопка «закрыть» живёт в углу самой статьи (.stage-close внутри

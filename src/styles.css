@@ -311,6 +311,86 @@ img {
   }
 }
 
+/* ——— экран ошибки загрузки (база не ответила, кэша нет) ———
+   Вместо пустой страницы посетитель видит объяснение и кнопку повтора. */
+.site-error {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: #000;
+  color: #fff;
+  text-align: center;
+}
+
+.site-error-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.site-error-text {
+  max-width: 420px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.site-error-retry {
+  margin-top: 8px;
+  padding: 12px 28px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.site-error-retry:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ——— плашка «нет связи» поверх сайта с кэшем ——— */
+.offline-note {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #1a1a1a;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.offline-note-retry {
+  flex-shrink: 0;
+  padding: 4px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.offline-note-retry:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
 /* ——— cookie notice ———
    Полупрозрачный тост внизу экрана поверх Splash Screen. Показывается только
    при первом посещении (флаг в localStorage): держится пару секунд и гаснет
