@@ -30,10 +30,10 @@ export function MenuPanel({ open, onClose, snowOn, onToggleSnow }: MenuPanelProp
           rel="noreferrer"
           onClick={onClose}
         >
-          <span className="menu-item-text">{t("About me", "Обо мне")}</span>
+          <span className="menu-item-text">{t("about me", "обо мне")}</span>
         </a>
         <a className="menu-item" href={PORTFOLIO_URL} target="_blank" rel="noreferrer" onClick={onClose}>
-          <span className="menu-item-text">{t("Portfolio", "Портфолио")}</span>
+          <span className="menu-item-text">{t("portfolio", "портфолио")}</span>
         </a>
         <button
           type="button"

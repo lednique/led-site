@@ -267,10 +267,10 @@ export function SitePage() {
               в новой вкладке. «Контакты» больше нет — вместо неё кнопка
               выключателя снега с рисунком символами. */}
           <a className="menu-item" href={PORTFOLIO_ABOUT_URL} target="_blank" rel="noreferrer">
-            <span className="menu-item-text">{t("About me", "Обо мне")}</span>
+            <span className="menu-item-text">{t("about me", "обо мне")}</span>
           </a>
           <a className="menu-item" href={PORTFOLIO_URL} target="_blank" rel="noreferrer">
-            <span className="menu-item-text">{t("Portfolio", "Портфолио")}</span>
+            <span className="menu-item-text">{t("portfolio", "портфолио")}</span>
           </a>
           <button
             type="button"
