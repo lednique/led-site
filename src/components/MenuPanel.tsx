@@ -1,57 +1,52 @@
-import { Link, useNavigate } from "react-router-dom";
-import { MENU_PAGES, commissionMailto, pageLabel } from "../defaults";
-import { useSite } from "../store";
+import { Link } from "react-router-dom";
+import { PORTFOLIO_ABOUT_URL, PORTFOLIO_URL } from "../defaults";
 import { useI18n } from "../i18n";
-import type { MenuPageKey } from "../types";
 
 type MenuPanelProps = {
   open: boolean;
   onClose: () => void;
+  /** Состояние снега и выключатель: кнопка «контакты» заменена на него. */
+  snowOn: boolean;
+  onToggleSnow: () => void;
 };
 
 /**
  * Верхнее меню мобильной шапки. Выезжает сверху, сдвигая страницу вниз.
- * Содержит три страницы (Обо мне, Заказать работу, Контакты), а также перенос
- * переключателя языка и подписи © LEDNIQUE — на десктопе они остаются в подвале.
+ * «Обо мне» и «Портфолио» ведут на отдельный сайт-портфолио (новая вкладка),
+ * а вместо «Контактов» — кнопка выключателя снега с рисунком символами.
+ * Также здесь перенос переключателя языка и подписи © LEDNIQUE — на десктопе
+ * они остаются в подвале.
  */
-export function MenuPanel({ open, onClose }: MenuPanelProps) {
-  const navigate = useNavigate();
+export function MenuPanel({ open, onClose, snowOn, onToggleSnow }: MenuPanelProps) {
   const { locale, setLocale, t } = useI18n();
-  const data = useSite();
-
-  function go(key: MenuPageKey) {
-    navigate(`/m/${key}`);
-    onClose();
-  }
 
   return (
     <div className={`menu-panel${open ? " is-open" : ""}`} aria-hidden={!open}>
       <div className="menu-items">
-        {MENU_PAGES.map((p) => {
-          const text = (
-            <span className="menu-item-text">
-              {locale === "ru" ? pageLabel(data.pages, p.key).ru : pageLabel(data.pages, p.key).en}
-            </span>
-          );
-          // «Заказать работу» сразу открывает окно нового письма.
-          if (p.key === "commission") {
-            return (
-              <a
-                key={p.key}
-                className="menu-item"
-                href={commissionMailto(data.pages, locale)}
-                onClick={onClose}
-              >
-                {text}
-              </a>
-            );
-          }
-          return (
-            <button key={p.key} type="button" className="menu-item" onClick={() => go(p.key)}>
-              {text}
-            </button>
-          );
-        })}
+        <a
+          className="menu-item"
+          href={PORTFOLIO_ABOUT_URL}
+          target="_blank"
+          rel="noreferrer"
+          onClick={onClose}
+        >
+          <span className="menu-item-text">{t("About me", "Обо мне")}</span>
+        </a>
+        <a className="menu-item" href={PORTFOLIO_URL} target="_blank" rel="noreferrer" onClick={onClose}>
+          <span className="menu-item-text">{t("Portfolio", "Портфолио")}</span>
+        </a>
+        <button
+          type="button"
+          className="menu-item menu-item--snow"
+          onClick={() => {
+            onToggleSnow();
+            onClose();
+          }}
+          aria-pressed={snowOn}
+          aria-label={snowOn ? t("Turn snow off", "Выключить снег") : t("Turn snow on", "Включить снег")}
+        >
+          <span className="menu-item-text">{snowOn ? "⋆⁺₊❅." : "乁(ಥ_ಥ)ㄏ"}</span>
+        </button>
       </div>
       <div className="menu-foot">
         <span className="menu-foot-line">

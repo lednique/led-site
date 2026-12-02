@@ -5,7 +5,8 @@ import { SiteLoader } from "../components/Loader";
 import { MenuPanel } from "../components/MenuPanel";
 import { Sidebar } from "../components/Sidebar";
 import { Stage } from "../components/Stage";
-import { MENU_PAGES, commissionMailto, pageLabel } from "../defaults";
+import { Snowfall } from "../components/Snowfall";
+import { PORTFOLIO_ABOUT_URL, PORTFOLIO_URL, MENU_PAGES, pageLabel } from "../defaults";
 import { useI18n } from "../i18n";
 import { resolveSrc } from "../media";
 import { privacyPublication } from "../privacy";
@@ -14,6 +15,15 @@ import { hasSiteContent, retrySiteLoad, useSite, useSiteReady, useSyncState, vis
 import type { Localized, MenuPageKey, PageContent, Publication } from "../types";
 
 const MENU_KEYS = new Set<string>(MENU_PAGES.map((p) => p.key));
+
+/** Включён ли снег: выбор посетителя храним в localStorage (по умолчанию включён). */
+function readSnowOn(): boolean {
+  try {
+    return localStorage.getItem("led-snow") !== "off";
+  } catch {
+    return true;
+  }
+}
 
 /** Превращаем содержимое страницы меню в объект, пригодный для ArticleView. */
 function pageAsPublication(key: MenuPageKey, content: PageContent, label: Localized): Publication {
@@ -47,6 +57,19 @@ export function SitePage() {
   const { locale, setLocale, t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cardsReady, setCardsReady] = useState(false);
+  // Снег: включён по умолчанию, выключатель сохраняет выбор в localStorage.
+  const [snowOn, setSnowOn] = useState(readSnowOn);
+  function toggleSnow() {
+    setSnowOn((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("led-snow", next ? "on" : "off");
+      } catch {
+        /* приватный режим — просто не сохраняем выбор */
+      }
+      return next;
+    });
+  }
   // Один и тот же брейкпоинт, что в CSS (max-width: 799px): статья существует
   // в единственном экземпляре — либо десктопном, либо мобильном. Раньше оба
   // монтировались одновременно и каждый выполнял embed-коды и галереи сам по
@@ -240,26 +263,24 @@ export function SitePage() {
         {/* Кнопка «закрыть» живёт в углу самой статьи (.stage-close внутри
             Stage): на компьютере — слева вверху, на телефоне — справа вверху. */}
         <nav className="desktop-menu" aria-label={t("Menu", "Меню")}>
-          {MENU_PAGES.map((p) => {
-            const text = (
-              <span className="menu-item-text">
-                {locale === "ru" ? pageLabel(data.pages, p.key).ru : pageLabel(data.pages, p.key).en}
-              </span>
-            );
-            // «Заказать работу» сразу открывает окно нового письма.
-            if (p.key === "commission") {
-              return (
-                <a key={p.key} className="menu-item" href={commissionMailto(data.pages, locale)}>
-                  {text}
-                </a>
-              );
-            }
-            return (
-              <button key={p.key} type="button" className="menu-item" onClick={() => navigate(`/m/${p.key}`)}>
-                {text}
-              </button>
-            );
-          })}
+          {/* «Обо мне» и «Портфолио» ведут на отдельный сайт-портфолио,
+              в новой вкладке. «Контакты» больше нет — вместо неё кнопка
+              выключателя снега с рисунком символами. */}
+          <a className="menu-item" href={PORTFOLIO_ABOUT_URL} target="_blank" rel="noreferrer">
+            <span className="menu-item-text">{t("About me", "Обо мне")}</span>
+          </a>
+          <a className="menu-item" href={PORTFOLIO_URL} target="_blank" rel="noreferrer">
+            <span className="menu-item-text">{t("Portfolio", "Портфолио")}</span>
+          </a>
+          <button
+            type="button"
+            className="menu-item menu-item--snow"
+            onClick={toggleSnow}
+            aria-pressed={snowOn}
+            aria-label={snowOn ? t("Turn snow off", "Выключить снег") : t("Turn snow on", "Включить снег")}
+          >
+            <span className="menu-item-text">{snowOn ? "⋆⁺₊❅." : "乁(ಥ_ಥ)ㄏ"}</span>
+          </button>
         </nav>
         <Sidebar
           data={data}
@@ -301,7 +322,9 @@ export function SitePage() {
           </p>
         </div>
       </div>
-      <MenuPanel open={menuOpen} onClose={() => setMenuOpen(false)} />
+      {/* Снегопад поверх страницы: canvas не ловит клики (pointer-events: none). */}
+      <Snowfall on={snowOn} />
+      <MenuPanel open={menuOpen} onClose={() => setMenuOpen(false)} snowOn={snowOn} onToggleSnow={toggleSnow} />
     </div>
   );
 }

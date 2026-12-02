@@ -13,6 +13,10 @@ import type {
 export const SITE_VERSION = 4;
 export const DEFAULT_ACCENT = "#5A5A5A";
 
+/** Кнопки «Обо мне» и «Портфолио» ведут на отдельный сайт-портфолио. */
+export const PORTFOLIO_URL = "https://portfolio.lednique.ru/#/";
+export const PORTFOLIO_ABOUT_URL = "https://portfolio.lednique.ru/#/#about";
+
 function L(en: string, ru: string): Localized {
   return { en, ru };
 }
