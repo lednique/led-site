@@ -2046,7 +2046,9 @@ iframe.banner-bg {
   /* iframe — replaced-элемент: inset его не растягивает, нужны явные размеры */
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* contain, не cover: ролик не обрезается — виден целиком,
+     свободные места по краям остаются чёрными */
+  object-fit: contain;
   display: block;
   border: none;
   pointer-events: none; /* Kinescope-плеер не должен перехватывать клики баннера */
@@ -2108,6 +2110,13 @@ iframe.banner-bg {
   transition:
     transform 150ms var(--ease-out-back),
     background 150ms var(--ease-out-back);
+}
+
+/* Кнопки меню стоят поверх баннерного видео: без изоляции их HDR-тени
+   (mix-blend-mode: plus-lighter) смешиваются с яркими кадрами ролика
+   и выгорают в сплошной белый. isolate замыкает блендинг на саму пилюлю. */
+.menu-item {
+  isolation: isolate;
 }
 
 /* Белые слои — HDR (аддитивно), как у .nav-btn-pill::after. */

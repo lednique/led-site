@@ -19,8 +19,11 @@ function BannerVideo({ src, poster, className }: { src: string; poster?: string;
   const isKinescope = /kinescope\.io/i.test(src) && !/\.mp4(\?|#|$)/i.test(src);
   if (isKinescope) {
     const m = src.match(/kinescope\.io\/(?:embed\/)?([A-Za-z0-9]+)/i);
+    // background=1: плеер заполняет контейнер (cover) — ширина занята целиком,
+    // кроп по вертикали; без него плеер рисует ролик в натуральном размере
+    // у нижней грани. controls=0+title=0 убирают интерфейс плеера.
     const embed = m
-      ? `https://kinescope.io/embed/${m[1]}?autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1`
+      ? `https://kinescope.io/embed/${m[1]}?autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1&title=0`
       : src;
     return (
       <iframe
