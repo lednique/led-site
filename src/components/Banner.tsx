@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { resolveSrc } from "../media";
+import { defaultSite } from "../defaults";
 import type { BannerData } from "../types";
 import { FaceMark } from "./FaceMark";
 
@@ -42,11 +43,26 @@ function BannerVideo({
   let url = src.trim();
   const iframeTag = url.match(/<iframe[^>]*\ssrc\s*=\s*"(https?:[^"]+)"[^>]*>/i);
   // размеры кадра берём из атрибутов embed-кода (в URL их нет)
-  const dims = [src.match(/\swidth\s*=\s*["']?(\d+)/i), src.match(/\sheight\s*=\s*["']?(\d+)/i)].map((m) =>
+  let dims = [src.match(/\swidth\s*=\s*["']?(\d+)/i), src.match(/\sheight\s*=\s*["']?(\d+)/i)].map((m) =>
     m ? Number(m[1]) : 0,
   );
-  const hasDims = dims[0] > 0 && dims[1] > 0;
+  let hasDims = dims[0] > 0 && dims[1] > 0;
   if (iframeTag) url = iframeTag[1];
+
+  // Если из базы/кэша пришла «голая» ссылка без размеров на тот же ролик,
+  // что и в заводском embed-коде — берём пропорции из него.
+  const videoId = url.match(/kinescope\.io\/(?:embed\/)?([A-Za-z0-9]+)/i)?.[1];
+  const defaultVideo = defaultSite.banner.video ?? "";
+  const defaultId = defaultVideo.match(/kinescope\.io\/(?:embed\/)?([A-Za-z0-9]+)/i)?.[1];
+  if (!hasDims && videoId && defaultId && videoId === defaultId) {
+    const dd = [defaultVideo.match(/\swidth\s*=\s*["']?(\d+)/i), defaultVideo.match(/\sheight\s*=\s*["']?(\d+)/i)].map(
+      (m) => (m ? Number(m[1]) : 0),
+    );
+    if (dd[0] > 0 && dd[1] > 0) {
+      dims = dd;
+      hasDims = true;
+    }
+  }
 
   const isKinescope = /kinescope\.io/i.test(url) && !/\.mp4(\?|#|$)/i.test(url);
   if (isKinescope) {
