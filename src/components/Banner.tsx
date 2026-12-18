@@ -9,10 +9,38 @@ type BannerProps = {
   variant: "rail" | "hero";
 };
 
+/**
+ * Фон баннера из ссылки на ролик:
+ *  - Kinescope (kinescope.io/ID) — их embed в background-режиме:
+ *    без интерфейса плеера, muted, autoplay, loop;
+ *  - прямой файл (.mp4/.webm или любой другой URL) — обычный <video>.
+ */
+function BannerVideo({ src, poster, className }: { src: string; poster?: string; className: string }) {
+  const isKinescope = /kinescope\.io/i.test(src) && !/\.mp4(\?|#|$)/i.test(src);
+  if (isKinescope) {
+    const m = src.match(/kinescope\.io\/(?:embed\/)?([A-Za-z0-9]+)/i);
+    const embed = m
+      ? `https://kinescope.io/embed/${m[1]}?autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1`
+      : src;
+    return (
+      <iframe
+        className={className}
+        src={embed}
+        allow="autoplay; encrypted-media"
+        title="Banner video"
+        tabIndex={-1}
+      />
+    );
+  }
+  return <video className={className} src={src} poster={poster || undefined} autoPlay muted loop playsInline />;
+}
+
 export function Banner({ data, variant }: BannerProps) {
   const { loc } = useI18n();
+  const video = resolveSrc(data.video ?? "");
   const blank =
     !data.image &&
+    !video &&
     !data.brand?.en &&
     !data.brand?.ru &&
     !data.title?.en &&
@@ -47,12 +75,20 @@ export function Banner({ data, variant }: BannerProps) {
   const body =
     variant === "hero" ? (
       <>
-        <div className="banner-media" style={{ backgroundImage: `url(${img})` }} />
+        {video ? (
+          <BannerVideo src={video} poster={img || undefined} className="banner-media" />
+        ) : (
+          <div className="banner-media" style={{ backgroundImage: `url(${img})` }} />
+        )}
         {copy}
       </>
     ) : (
       <>
-        {img ? <div className="banner-bg" style={{ backgroundImage: `url(${img})` }} /> : null}
+        {video ? (
+          <BannerVideo src={video} poster={img || undefined} className="banner-bg" />
+        ) : img ? (
+          <div className="banner-bg" style={{ backgroundImage: `url(${img})` }} />
+        ) : null}
         {copy}
       </>
     );

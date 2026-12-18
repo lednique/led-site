@@ -101,6 +101,9 @@ function bannerFromRow(raw: SettingsRow["banner"] | undefined, fallback: BannerD
   if (!raw || !isFilledBanner(raw)) return fallback;
   return {
     image: raw.image ?? fallback.image,
+    // пустая строка = «не задано»: в базе поле может лежать как "",
+    // и оно не должно перебивать заводской дефолт (ролик Kinescope)
+    video: raw.video || fallback.video || defaultSite.banner.video,
     brand: raw.brand ?? fallback.brand,
     title: raw.title ?? fallback.title,
     cta: raw.cta ?? fallback.cta,
@@ -173,6 +176,12 @@ function readCachedSite(): SiteData | null {
       ...parsed.data,
       version: SITE_VERSION,
       favicon: parsed.data.favicon ?? "",
+      // баннер склеиваем по полям: в старом кэше нет, например, video
+      banner: {
+        ...defaultSite.banner,
+        ...parsed.data.banner,
+        video: parsed.data.banner?.video || defaultSite.banner.video,
+      },
       pages: mergePages(parsed.data.pages, defaultSite.pages),
     };
   } catch {
@@ -274,6 +283,13 @@ function replaceSite(next: SiteData) {
     ...next,
     version: SITE_VERSION,
     favicon: next.favicon ?? "",
+    // баннер склеиваем по полям: пришедший из базы/кэша объект может не
+    // содержать новые поля (например video) — терять заводской дефолт нельзя
+    banner: {
+      ...defaultSite.banner,
+      ...next.banner,
+      video: next.banner?.video || defaultSite.banner.video,
+    },
     pages: mergePages(next.pages, defaultSite.pages),
   };
   if (signature(normalized) === signature(state) && state !== defaultSite) {

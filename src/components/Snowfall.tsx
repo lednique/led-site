@@ -73,6 +73,14 @@ export function Snowfall({ on }: { on: boolean }) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let width = window.innerWidth;
     let height = window.innerHeight;
+    // На мобильном (max-width: 799px) пола нет: снежинки падают и исчезают
+    // внизу, ничего не накапливая (на десктопе — как раньше, с «полом»).
+    const mq = window.matchMedia("(max-width: 799px)");
+    let mobile = mq.matches;
+    const syncMobile = () => {
+      mobile = mq.matches;
+    };
+    mq.addEventListener("change", syncMobile);
 
     // Падающие хлопья — фиксированный пул, никогда не «заканчивается».
     const flakes: Flake[] = [];
@@ -140,14 +148,17 @@ export function Snowfall({ on }: { on: boolean }) {
         f.x += 6 * dt;
 
         if (f.y >= bottom) {
-          // села → в осадок; на её месте сверху рождается новая хлопья
-          sediment.push({
-            x: f.x,
-            offset: Math.random() * 4, // небольшая «насыпь»
-            r: f.r,
-            alpha: f.alpha,
-            bornAt: now,
-          });
+          // села → в осадок (кроме мобилы — там пол не копим); на её месте
+          // сверху рождается новая хлопья
+          if (!mobile) {
+            sediment.push({
+              x: f.x,
+              offset: Math.random() * 4, // небольшая «насыпь»
+              r: f.r,
+              alpha: f.alpha,
+              bornAt: now,
+            });
+          }
           Object.assign(f, spawnTop(width));
         } else if (f.x < -20 || f.x > width + 20) {
           Object.assign(f, spawnTop(width));
@@ -198,6 +209,7 @@ export function Snowfall({ on }: { on: boolean }) {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
+      mq.removeEventListener("change", syncMobile);
     };
   }, [on]);
 

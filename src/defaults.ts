@@ -137,6 +137,7 @@ export const defaultSite: SiteData = {
   pages: defaultPages(),
   banner: {
     image: "",
+    video: "https://kinescope.io/0BAXpuBoEtSGpuGKQnzzxr",
     brand: L("", ""),
     title: L("", ""),
     cta: L("", ""),

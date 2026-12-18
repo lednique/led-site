@@ -2035,6 +2035,23 @@ a.tg-cta {
 
 /* ——— снегопад ——— */
 
+/* Ролик вместо картинки в баннере: video/iframe сами несут класс
+   .banner-media/.banner-bg — позицию (inset) им задаёт существующее правило
+   класса. Селекторы-потомки («.banner-media video») тут не работают:
+   элемент сам носит класс. Остаётся специфика медиа-элементов. */
+video.banner-media,
+video.banner-bg,
+iframe.banner-media,
+iframe.banner-bg {
+  /* iframe — replaced-элемент: inset его не растягивает, нужны явные размеры */
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: none;
+  pointer-events: none; /* Kinescope-плеер не должен перехватывать клики баннера */
+}
+
 /* Canvas на весь экран поверх страницы. Клики не перехватывает
    (pointer-events: none), лежит под мобильным меню (.menu-panel z-index: 50). */
 .snowfall-canvas {

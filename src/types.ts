@@ -53,6 +53,8 @@ export type SocialItem = {
 
 export type BannerData = {
   image: string;
+  /** Ролик вместо картинки: путь в public/ или внешний URL. Если задан — показывается он. */
+  video?: string;
   brand: Localized;
   title: Localized;
   cta: Localized;

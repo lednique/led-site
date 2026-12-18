@@ -357,6 +357,13 @@ export function AdminPage() {
                 onChange={(e) => patchSite({ banner: { ...data.banner, url: e.target.value } })}
               />
             </Field>
+            <Field label="Видео баннера">
+              <TextInput
+                placeholder="/banner/ролик.mp4 или https://..."
+                value={data.banner.video ?? ""}
+                onChange={(e) => patchSite({ banner: { ...data.banner, video: e.target.value } })}
+              />
+            </Field>
           </div>
         </section>
         <p className="ad-hint ad-banner-hint">
