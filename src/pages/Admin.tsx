@@ -359,12 +359,20 @@ export function AdminPage() {
             </Field>
             <Field label="Видео баннера">
               <TextInput
-                placeholder="/banner/ролик.mp4 или https://..."
+                placeholder="https://kinescope.io/... или .mp4 — просто вставьте ссылку"
                 value={data.banner.video ?? ""}
                 onChange={(e) => patchSite({ banner: { ...data.banner, video: e.target.value } })}
               />
             </Field>
           </div>
+          <label className="ad-check">
+            <input
+              type="checkbox"
+              checked={data.banner.copyVisible === true}
+              onChange={(e) => patchSite({ banner: { ...data.banner, copyVisible: e.target.checked } })}
+            />
+            Показывать подпись на баннере (бренд / заголовок / «узнать больше»)
+          </label>
         </section>
         <p className="ad-hint ad-banner-hint">
           Картинка баннера хранится в исходном размере — панель её не уменьшает. Ограничение только по весу:

@@ -37,19 +37,22 @@ function BannerVideo({ src, poster, className }: { src: string; poster?: string;
 
 export function Banner({ data, variant }: BannerProps) {
   const { loc } = useI18n();
-  const video = resolveSrc(data.video ?? "");
+  const video = (data.video ?? "").trim();
+  // подпись (бренд / заголовок / CTA) показывается только явно: по умолчанию скрыта
+  const showCopy = data.copyVisible === true;
   const blank =
     !data.image &&
     !video &&
-    !data.brand?.en &&
-    !data.brand?.ru &&
-    !data.title?.en &&
-    !data.title?.ru &&
-    !data.cta?.en &&
-    !data.cta?.ru;
+    (!showCopy ||
+      (!data.brand?.en &&
+        !data.brand?.ru &&
+        !data.title?.en &&
+        !data.title?.ru &&
+        !data.cta?.en &&
+        !data.cta?.ru));
   if (blank) return null;
   const img = resolveSrc(data.image);
-  const copy = (
+  const copy = showCopy ? (
     <div className="banner-copy">
       <div className="banner-brand">
         <FaceMark />
@@ -68,7 +71,7 @@ export function Banner({ data, variant }: BannerProps) {
       <p className="banner-cta">{loc(data.cta)}</p>
       <div className="banner-rule" />
     </div>
-  );
+  ) : null;
 
   const className = `banner banner--${variant}`;
 

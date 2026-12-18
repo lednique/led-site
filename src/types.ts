@@ -55,6 +55,8 @@ export type BannerData = {
   image: string;
   /** Ролик вместо картинки: путь в public/ или внешний URL. Если задан — показывается он. */
   video?: string;
+  /** Показывать ли подпись на баннере (бренд / заголовок / CTA). По умолчанию скрыта. */
+  copyVisible?: boolean;
   brand: Localized;
   title: Localized;
   cta: Localized;

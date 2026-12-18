@@ -104,6 +104,7 @@ function bannerFromRow(raw: SettingsRow["banner"] | undefined, fallback: BannerD
     // пустая строка = «не задано»: в базе поле может лежать как "",
     // и оно не должно перебивать заводской дефолт (ролик Kinescope)
     video: raw.video || fallback.video || defaultSite.banner.video,
+    copyVisible: raw.copyVisible ?? fallback.copyVisible ?? defaultSite.banner.copyVisible,
     brand: raw.brand ?? fallback.brand,
     title: raw.title ?? fallback.title,
     cta: raw.cta ?? fallback.cta,

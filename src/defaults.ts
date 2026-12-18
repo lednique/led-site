@@ -138,6 +138,7 @@ export const defaultSite: SiteData = {
   banner: {
     image: "",
     video: "https://kinescope.io/0BAXpuBoEtSGpuGKQnzzxr",
+    copyVisible: false,
     brand: L("", ""),
     title: L("", ""),
     cta: L("", ""),
