@@ -17,21 +17,40 @@ type BannerProps = {
  */
 
 function BannerVideo({ src, poster, className }: { src: string; poster?: string; className: string }) {
-  // В поле могут вставить что угодно из трёх форматов: ссылку на ролик,
-  // ссылку на embed или целый код встраивания <iframe src="…">. Достаём URL.
+  // Поле принимает три формата: код встраивания <iframe … width=… height=…>,
+  // ссылку на embed и просто ссылку на ролик. Достаём URL и размер кадра —
+  // по нему iframe растягивается ровно на ширину баннера без лишнего зума.
   let url = src.trim();
-  const iframeSrc = url.match(/<iframe[^>]*\ssrc\s*=\s*"(https?:[^"]+)"/i);
-  if (iframeSrc) url = iframeSrc[1];
+  const iframeTag = url.match(/<iframe[^>]*\ssrc\s*=\s*"(https?:[^"]+)"[^>]*>/i);
+  // размеры кадра берём из атрибутов embed-кода (в URL их нет)
+  const dims = [src.match(/\swidth\s*=\s*["']?(\d+)/i), src.match(/\sheight\s*=\s*["']?(\d+)/i)].map((m) =>
+    m ? Number(m[1]) : 0,
+  );
+  const hasDims = dims[0] > 0 && dims[1] > 0;
+  if (iframeTag) url = iframeTag[1];
 
   const isKinescope = /kinescope\.io/i.test(url) && !/\.mp4(\?|#|$)/i.test(url);
   if (isKinescope) {
     // background=1 + controls=0: плеер без интерфейса, muted, autoplay, loop.
-    // Обёртка с overflow:hidden нужна: iframe делаем в 2.5 раза выше контейнера
-    // и центрируем — плеер letterbox-ит ролик «в ширину», а чёрные поля
-    // letterbox остаются за пределами видимой области (см. .banner-video-clip).
+    // Зная пропорции кадра, задаём iframe точный aspect-ratio и растягиваем
+    // «в ширину» с центрированным кропом — без лишнего зума и леттербокса.
     const embed = url.replace(/kinescope\.io\/(embed\/)?/i, "kinescope.io/embed/") +
       (url.includes("?") ? "&" : "?") +
       "autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1&title=0";
+    const style = hasDims
+      ? {
+          position: "absolute" as const,
+          left: "50%",
+          top: "50%",
+          translate: "-50% -50%",
+          width: "auto",
+          height: "auto",
+          minWidth: "100%",
+          minHeight: "100%",
+          maxWidth: "none",
+          aspectRatio: `${dims[0]} / ${dims[1]}`,
+        }
+      : undefined;
     return (
       <div className={`${className} banner-video-clip`}>
         <iframe
@@ -40,6 +59,7 @@ function BannerVideo({ src, poster, className }: { src: string; poster?: string;
           allow="autoplay; encrypted-media"
           title="Banner video"
           tabIndex={-1}
+          style={style}
         />
       </div>
     );
