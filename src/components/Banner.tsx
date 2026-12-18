@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { resolveSrc } from "../media";
@@ -16,68 +15,27 @@ type BannerProps = {
  *    без интерфейса плеера, muted, autoplay, loop;
  *  - прямой файл (.mp4/.webm или любой другой URL) — обычный <video>.
  */
+
 function BannerVideo({ src, poster, className }: { src: string; poster?: string; className: string }) {
   const isKinescope = /kinescope\.io/i.test(src) && !/\.mp4(\?|#|$)/i.test(src);
-  // Пропорции ролика: узнав их, задаём iframe точное соотношение сторон и
-  // растягиваем «в ширину» с центровкой — иначе плеер рисует ролик
-  // в собственном размере у края контейнера.
-  const [ar, setAr] = useState<string | null>(null);
-  const kinescopeId = isKinescope ? src.match(/kinescope\.io\/(?:embed\/)?([A-Za-z0-9]+)/i)?.[1] : undefined;
-
-  useEffect(() => {
-    if (!kinescopeId) return;
-    let dead = false;
-    // Пропорции ролика узнаём по постеру: он публичный
-    // (kinescope.io/{id}/poster/sm.jpg), а naturalWidth/naturalHeight у <img>
-    // читаются без CORS. Постер — кадр ролика, соотношение сторон то же.
-    const img = new Image();
-    img.onload = () => {
-      if (!dead && img.naturalWidth > 0 && img.naturalHeight > 0) {
-        setAr(`${img.naturalWidth} / ${img.naturalHeight}`);
-      }
-    };
-    img.onerror = () => {
-      /* постера нет — остаётся обычная растяжка iframe на контейнер */
-    };
-    img.src = `https://kinescope.io/${kinescopeId}/poster/sm.jpg`;
-    return () => {
-      dead = true;
-      img.onload = null;
-      img.onerror = null;
-    };
-  }, [kinescopeId]);
-
   if (isKinescope) {
-    // background=1: плеер заполняет контейнер (cover) — ширина занята целиком,
-    // кроп по вертикали; без него плеер рисует ролик в собственном размере
-    // у края контейнера. controls=0+title=0 убирают интерфейс плеера.
-    const embed = kinescopeId
-      ? `https://kinescope.io/embed/${kinescopeId}?autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1&title=0`
-      : src;
+    // background=1 + controls=0: плеер без интерфейса, muted, autoplay, loop.
+    // Обёртка с overflow:hidden нужна: iframe делаем в 2.5 раза выше контейнера
+    // и центрируем — плеер letterbox-ит ролик «в ширину», а чёрные поля
+    // letterbox остаются за пределами видимой области (см. .banner-video-clip).
+    const embed = src.replace(/kinescope\.io\/(embed\/)?/i, "kinescope.io/embed/") +
+      (src.includes("?") ? "&" : "?") +
+      "autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1&title=0";
     return (
-      <iframe
-        className={className}
-        src={embed}
-        allow="autoplay; encrypted-media"
-        title="Banner video"
-        tabIndex={-1}
-        style={
-          ar
-            ? {
-                // cover по известным пропорциям: ширина — вся, высота по кадру,
-                // кроп центрирован; iframe совпадает с кадром, плеер не леттербоксит
-                width: "auto",
-                height: "auto",
-                aspectRatio: ar,
-                minWidth: "100%",
-                minHeight: "100%",
-                left: "50%",
-                top: "50%",
-                translate: "-50% -50%",
-              }
-            : undefined
-        }
-      />
+      <div className={`${className} banner-video-clip`}>
+        <iframe
+          className="banner-video-frame"
+          src={embed}
+          allow="autoplay; encrypted-media"
+          title="Banner video"
+          tabIndex={-1}
+        />
+      </div>
     );
   }
   return <video className={className} src={src} poster={poster || undefined} autoPlay muted loop playsInline />;

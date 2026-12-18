@@ -2035,23 +2035,36 @@ a.tg-cta {
 
 /* ——— снегопад ——— */
 
-/* Ролик вместо картинки в баннере: video/iframe сами несут класс
+/* Ролик вместо картинки в баннере. Видео/iframe сами несут класс
    .banner-media/.banner-bg — позицию (inset) им задаёт существующее правило
-   класса. Селекторы-потомки («.banner-media video») тут не работают:
-   элемент сам носит класс. Остаётся специфика медиа-элементов. */
+   класса; селекторы-потомки («.banner-media video») тут не работают. */
 video.banner-media,
 video.banner-bg,
 iframe.banner-media,
 iframe.banner-bg {
-  /* iframe — replaced-элемент: inset его не растягивает, нужны явные размеры */
   width: 100%;
   height: 100%;
-  /* contain, не cover: ролик не обрезается — виден целиком,
-     свободные места по краям остаются чёрными */
-  object-fit: contain;
+  object-fit: cover; /* прямой .mp4: вся ширина, кроп по центру */
   display: block;
   border: none;
-  pointer-events: none; /* Kinescope-плеер не должен перехватывать клики баннера */
+  pointer-events: none; /* плеер не должен перехватывать клики баннера */
+}
+
+/* Kinescope: iframe в 2.5 раза выше контейнера и центрирован. Плеер
+   letterbox-ит ролик «в ширину» (вся ширина занята), а чёрные поля
+   letterbox уходят за верх/низ и срезаются обёрткой — на видимом участке
+   остаётся видео во всю ширину с центрированным кропом по вертикали. */
+.banner-video-clip {
+  overflow: hidden;
+}
+
+.banner-video-clip iframe.banner-video-frame {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 250%;
+  translate: 0 -50%;
 }
 
 /* Canvas на весь экран поверх страницы. Клики не перехватывает
