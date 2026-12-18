@@ -10,7 +10,7 @@ import type {
   SitePages,
 } from "./types";
 
-export const SITE_VERSION = 4;
+export const SITE_VERSION = 5;
 export const DEFAULT_ACCENT = "#5A5A5A";
 
 /** Кнопки «Обо мне» и «Портфолио» ведут на отдельный сайт-портфолио. */
