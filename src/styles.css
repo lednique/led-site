@@ -2130,6 +2130,14 @@ iframe.banner-bg {
   mix-blend-mode: plus-lighter;
 }
 
+/* Поверх баннерного видео аддитивный блендинг нестабилен: при ховере
+   пилюля складывается с HDR-слоем и вспыхивает белым («глючит яркость»).
+   Для кнопок меню рисуем HDR-слой обычным альфа-блендингом — вид тот же,
+   но без вспышек. */
+.menu-item::after {
+  mix-blend-mode: normal;
+}
+
 @media (hover: hover) {
   .menu-item:hover {
     transform: scale(1.03);

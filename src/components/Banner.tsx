@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { resolveSrc } from "../media";
@@ -17,13 +18,34 @@ type BannerProps = {
  */
 function BannerVideo({ src, poster, className }: { src: string; poster?: string; className: string }) {
   const isKinescope = /kinescope\.io/i.test(src) && !/\.mp4(\?|#|$)/i.test(src);
+  // Пропорции ролика: узнав их, задаём iframe точное соотношение сторон и
+  // растягиваем «в ширину» с центровкой — иначе плеер рисует ролик
+  // в собственном размере у края контейнера.
+  const [ar, setAr] = useState<string | null>(null);
+  const kinescopeId = isKinescope ? src.match(/kinescope\.io\/(?:embed\/)?([A-Za-z0-9]+)/i)?.[1] : undefined;
+
+  useEffect(() => {
+    if (!kinescopeId) return;
+    let dead = false;
+    fetch(`/api/kinescope-aspect?id=${kinescopeId}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(({ w, h }: { w: number; h: number }) => {
+        if (!dead && w > 0 && h > 0) setAr(`${w} / ${h}`);
+      })
+      .catch(() => {
+        /* нет функции (dev) или Kinescope не ответил — остаётся обычная растяжка */
+      });
+    return () => {
+      dead = true;
+    };
+  }, [kinescopeId]);
+
   if (isKinescope) {
-    const m = src.match(/kinescope\.io\/(?:embed\/)?([A-Za-z0-9]+)/i);
     // background=1: плеер заполняет контейнер (cover) — ширина занята целиком,
-    // кроп по вертикали; без него плеер рисует ролик в натуральном размере
-    // у нижней грани. controls=0+title=0 убирают интерфейс плеера.
-    const embed = m
-      ? `https://kinescope.io/embed/${m[1]}?autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1&title=0`
+    // кроп по вертикали; без него плеер рисует ролик в собственном размере
+    // у края контейнера. controls=0+title=0 убирают интерфейс плеера.
+    const embed = kinescopeId
+      ? `https://kinescope.io/embed/${kinescopeId}?autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1&title=0`
       : src;
     return (
       <iframe
@@ -32,6 +54,22 @@ function BannerVideo({ src, poster, className }: { src: string; poster?: string;
         allow="autoplay; encrypted-media"
         title="Banner video"
         tabIndex={-1}
+        style={
+          ar
+            ? {
+                // cover по известным пропорциям: ширина — вся, высота по кадру,
+                // кроп центрирован; iframe совпадает с кадром, плеер не леттербоксит
+                width: "auto",
+                height: "auto",
+                aspectRatio: ar,
+                minWidth: "100%",
+                minHeight: "100%",
+                left: "50%",
+                top: "50%",
+                translate: "-50% -50%",
+              }
+            : undefined
+        }
       />
     );
   }
