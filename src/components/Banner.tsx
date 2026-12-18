@@ -17,14 +17,20 @@ type BannerProps = {
  */
 
 function BannerVideo({ src, poster, className }: { src: string; poster?: string; className: string }) {
-  const isKinescope = /kinescope\.io/i.test(src) && !/\.mp4(\?|#|$)/i.test(src);
+  // В поле могут вставить что угодно из трёх форматов: ссылку на ролик,
+  // ссылку на embed или целый код встраивания <iframe src="…">. Достаём URL.
+  let url = src.trim();
+  const iframeSrc = url.match(/<iframe[^>]*\ssrc\s*=\s*"(https?:[^"]+)"/i);
+  if (iframeSrc) url = iframeSrc[1];
+
+  const isKinescope = /kinescope\.io/i.test(url) && !/\.mp4(\?|#|$)/i.test(url);
   if (isKinescope) {
     // background=1 + controls=0: плеер без интерфейса, muted, autoplay, loop.
     // Обёртка с overflow:hidden нужна: iframe делаем в 2.5 раза выше контейнера
     // и центрируем — плеер letterbox-ит ролик «в ширину», а чёрные поля
     // letterbox остаются за пределами видимой области (см. .banner-video-clip).
-    const embed = src.replace(/kinescope\.io\/(embed\/)?/i, "kinescope.io/embed/") +
-      (src.includes("?") ? "&" : "?") +
+    const embed = url.replace(/kinescope\.io\/(embed\/)?/i, "kinescope.io/embed/") +
+      (url.includes("?") ? "&" : "?") +
       "autoplay=1&muted=1&loop=1&background=1&controls=0&playsinline=1&preload=1&title=0";
     return (
       <div className={`${className} banner-video-clip`}>
@@ -38,7 +44,7 @@ function BannerVideo({ src, poster, className }: { src: string; poster?: string;
       </div>
     );
   }
-  return <video className={className} src={src} poster={poster || undefined} autoPlay muted loop playsInline />;
+  return <video className={className} src={url} poster={poster || undefined} autoPlay muted loop playsInline />;
 }
 
 export function Banner({ data, variant }: BannerProps) {

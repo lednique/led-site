@@ -359,7 +359,7 @@ export function AdminPage() {
             </Field>
             <Field label="Видео баннера">
               <TextInput
-                placeholder="https://kinescope.io/... или .mp4 — просто вставьте ссылку"
+                placeholder="ссылка https://kinescope.io/… или код <iframe…> — просто вставь"
                 value={data.banner.video ?? ""}
                 onChange={(e) => patchSite({ banner: { ...data.banner, video: e.target.value } })}
               />
