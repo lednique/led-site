@@ -27,16 +27,23 @@ function BannerVideo({ src, poster, className }: { src: string; poster?: string;
   useEffect(() => {
     if (!kinescopeId) return;
     let dead = false;
-    fetch(`/api/kinescope-aspect?id=${kinescopeId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then(({ w, h }: { w: number; h: number }) => {
-        if (!dead && w > 0 && h > 0) setAr(`${w} / ${h}`);
-      })
-      .catch(() => {
-        /* нет функции (dev) или Kinescope не ответил — остаётся обычная растяжка */
-      });
+    // Пропорции ролика узнаём по постеру: он публичный
+    // (kinescope.io/{id}/poster/sm.jpg), а naturalWidth/naturalHeight у <img>
+    // читаются без CORS. Постер — кадр ролика, соотношение сторон то же.
+    const img = new Image();
+    img.onload = () => {
+      if (!dead && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        setAr(`${img.naturalWidth} / ${img.naturalHeight}`);
+      }
+    };
+    img.onerror = () => {
+      /* постера нет — остаётся обычная растяжка iframe на контейнер */
+    };
+    img.src = `https://kinescope.io/${kinescopeId}/poster/sm.jpg`;
     return () => {
       dead = true;
+      img.onload = null;
+      img.onerror = null;
     };
   }, [kinescopeId]);
 
