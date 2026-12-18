@@ -10,7 +10,7 @@ import type {
   SitePages,
 } from "./types";
 
-export const SITE_VERSION = 5;
+export const SITE_VERSION = 6;
 export const DEFAULT_ACCENT = "#5A5A5A";
 
 /** Кнопки «Обо мне» и «Портфолио» ведут на отдельный сайт-портфолио. */
@@ -139,6 +139,7 @@ export const defaultSite: SiteData = {
     image: "",
     video: '<iframe src="https://kinescope.io/embed/xcRsFqPRwYmPY9Cy1u9D5U" allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;" frameborder="0" allowfullscreen width="1080" height="1080"></iframe>',
     copyVisible: false,
+    videoAlign: "top",
     brand: L("", ""),
     title: L("", ""),
     cta: L("", ""),

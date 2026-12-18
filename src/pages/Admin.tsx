@@ -364,6 +364,19 @@ export function AdminPage() {
                 onChange={(e) => patchSite({ banner: { ...data.banner, video: e.target.value } })}
               />
             </Field>
+            <Field label="Выравнивание видео">
+              <select
+                className="ad-input"
+                value={data.banner.videoAlign ?? "top"}
+                onChange={(e) =>
+                  patchSite({ banner: { ...data.banner, videoAlign: e.target.value as "top" | "center" | "bottom" } })
+                }
+              >
+                <option value="top">по верхней грани</option>
+                <option value="center">по центру</option>
+                <option value="bottom">по нижней грани</option>
+              </select>
+            </Field>
           </div>
           <label className="ad-check">
             <input

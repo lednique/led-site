@@ -57,6 +57,8 @@ export type BannerData = {
   video?: string;
   /** Показывать ли подпись на баннере (бренд / заголовок / CTA). По умолчанию скрыта. */
   copyVisible?: boolean;
+  /** К какой грани баннера прижать видео: "top" | "center" | "bottom". По умолчанию "top". */
+  videoAlign?: "top" | "center" | "bottom";
   brand: Localized;
   title: Localized;
   cta: Localized;

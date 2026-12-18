@@ -16,7 +16,26 @@ type BannerProps = {
  *  - прямой файл (.mp4/.webm или любой другой URL) — обычный <video>.
  */
 
-function BannerVideo({ src, poster, className }: { src: string; poster?: string; className: string }) {
+type VideoAlign = "top" | "center" | "bottom";
+
+/** Позиция iframe внутри обёртки: к выбранной грани, кроп у противоположной. */
+function alignStyle(align: VideoAlign): Record<string, string> {
+  if (align === "bottom") return { top: "auto", bottom: "0", translate: "-50% 0" };
+  if (align === "center") return { top: "50%", translate: "-50% -50%" };
+  return { top: "0", translate: "-50% 0" };
+}
+
+function BannerVideo({
+  src,
+  poster,
+  className,
+  align = "top",
+}: {
+  src: string;
+  poster?: string;
+  className: string;
+  align?: VideoAlign;
+}) {
   // Поле принимает три формата: код встраивания <iframe … width=… height=…>,
   // ссылку на embed и просто ссылку на ролик. Достаём URL и размер кадра —
   // по нему iframe растягивается ровно на ширину баннера без лишнего зума.
@@ -41,8 +60,7 @@ function BannerVideo({ src, poster, className }: { src: string; poster?: string;
       ? {
           position: "absolute" as const,
           left: "50%",
-          top: "50%",
-          translate: "-50% -50%",
+          ...alignStyle(align),
           width: "auto",
           height: "auto",
           minWidth: "100%",
@@ -111,7 +129,7 @@ export function Banner({ data, variant }: BannerProps) {
     variant === "hero" ? (
       <>
         {video ? (
-          <BannerVideo src={video} poster={img || undefined} className="banner-media" />
+          <BannerVideo src={video} poster={img || undefined} className="banner-media" align={data.videoAlign ?? "top"} />
         ) : (
           <div className="banner-media" style={{ backgroundImage: `url(${img})` }} />
         )}
@@ -120,7 +138,7 @@ export function Banner({ data, variant }: BannerProps) {
     ) : (
       <>
         {video ? (
-          <BannerVideo src={video} poster={img || undefined} className="banner-bg" />
+          <BannerVideo src={video} poster={img || undefined} className="banner-bg" align={data.videoAlign ?? "top"} />
         ) : img ? (
           <div className="banner-bg" style={{ backgroundImage: `url(${img})` }} />
         ) : null}
