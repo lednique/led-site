@@ -374,12 +374,27 @@ export function AdminPage() {
                 />
               </Field>
             )}
-            <Field label="Выравнивание обложки">
+            <Field label="Выравнивание (компьютер)">
               <select
                 className="ad-input"
                 value={data.banner.videoAlign ?? "top"}
                 onChange={(e) =>
                   patchSite({ banner: { ...data.banner, videoAlign: e.target.value as "top" | "center" | "bottom" } })
+                }
+              >
+                <option value="top">по верхней грани</option>
+                <option value="center">по центру</option>
+                <option value="bottom">по нижней грани</option>
+              </select>
+            </Field>
+            <Field label="Выравнивание (телефон)">
+              <select
+                className="ad-input"
+                value={data.banner.videoAlignMobile ?? data.banner.videoAlign ?? "top"}
+                onChange={(e) =>
+                  patchSite({
+                    banner: { ...data.banner, videoAlignMobile: e.target.value as "top" | "center" | "bottom" },
+                  })
                 }
               >
                 <option value="top">по верхней грани</option>

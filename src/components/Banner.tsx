@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { resolveSrc } from "../media";
@@ -29,11 +29,34 @@ function alignStyle(align: VideoAlign): Record<string, string> {
 
 /**
  * Вертикальная позиция КАРТИНКИ/видео обложки по настройке выравнивания.
- * Одно значение живёт в CSS-переменной --banner-pos и работает и на
- * компьютере (центр по X), и на мобиле (там баннер обрезан слева → X = 100%).
+ * Значения живут в CSS-переменных --banner-pos (компьютер) и --banner-pos-m
+ * (телефон, до 799px) — выравнивания настраиваются независимо.
  */
 function alignPos(align: VideoAlign | undefined): string {
   return align === "center" ? "50%" : align === "bottom" ? "100%" : "0%";
+}
+
+/** Пара CSS-переменных выравнивания для одного элемента (компьютер + телефон). */
+function posVars(desktop: VideoAlign, mobile: VideoAlign): CSSProperties {
+  return {
+    ["--banner-pos" as string]: alignPos(desktop),
+    ["--banner-pos-m" as string]: alignPos(mobile),
+  } as CSSProperties;
+}
+
+/** Мобильная раскладка: тот же брейкпоинт, что и в CSS (до 799px). */
+function useMobile(): boolean {
+  const [mobile, setMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 799px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 799px)");
+    const apply = () => setMobile(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+  return mobile;
 }
 
 function BannerVideo({
@@ -41,12 +64,17 @@ function BannerVideo({
   poster,
   className,
   align = "top",
+  alignMobile,
 }: {
   src: string;
   poster?: string;
   className: string;
   align?: VideoAlign;
+  /** Выравнивание на телефоне (до 799px); не задано — как align. */
+  alignMobile?: VideoAlign;
 }) {
+  const mobile = useMobile();
+  const activeAlign = mobile ? (alignMobile ?? align) : align;
   // Поле принимает три формата: код встраивания <iframe … width=… height=…>,
   // ссылку на embed и просто ссылку на ролик. Достаём URL и размер кадра —
   // по нему iframe растягивается ровно на ширину баннера без лишнего зума.
@@ -86,7 +114,7 @@ function BannerVideo({
       ? {
           position: "absolute" as const,
           left: "50%",
-          ...alignStyle(align),
+          ...alignStyle(activeAlign),
           width: "auto",
           height: "auto",
           minWidth: "100%",
@@ -117,7 +145,7 @@ function BannerVideo({
       muted
       loop
       playsInline
-      style={{ ["--banner-pos" as string]: alignPos(align) } as CSSProperties}
+      style={posVars(align, alignMobile ?? align)}
     />
   );
 }
@@ -126,7 +154,10 @@ export function Banner({ data, variant }: BannerProps) {
   const { loc } = useI18n();
   // Ролик включается тумблером в панели: пока он выключен, поле video
   // (даже заполненное) не трогает баннер — показывается картинка обложки.
-  const videoAlign = data.videoAlign ?? "top";
+  // Выравнивание обложки: компьютер и телефон настраиваются отдельно,
+  // мобильное по умолчанию наследует компьютерное.
+  const alignDesk = data.videoAlign ?? "top";
+  const alignMob = data.videoAlignMobile ?? alignDesk;
   const video = data.videoEnabled === true ? (data.video ?? "").trim() : "";
   // подпись (бренд / заголовок / CTA) показывается только явно: по умолчанию скрыта
   const showCopy = data.copyVisible === true;
@@ -169,11 +200,11 @@ export function Banner({ data, variant }: BannerProps) {
     variant === "hero" ? (
       <>
         {video ? (
-          <BannerVideo src={video} poster={img || undefined} className="banner-media" align={videoAlign} />
+          <BannerVideo src={video} poster={img || undefined} className="banner-media" align={alignDesk} alignMobile={alignMob} />
         ) : (
           <div
             className="banner-media"
-            style={{ backgroundImage: `url(${img})`, ["--banner-pos" as string]: alignPos(videoAlign) } as CSSProperties}
+            style={{ backgroundImage: `url(${img})`, ...posVars(alignDesk, alignMob) }}
           />
         )}
         {copy}
@@ -181,11 +212,11 @@ export function Banner({ data, variant }: BannerProps) {
     ) : (
       <>
         {video ? (
-          <BannerVideo src={video} poster={img || undefined} className="banner-bg" align={videoAlign} />
+          <BannerVideo src={video} poster={img || undefined} className="banner-bg" align={alignDesk} alignMobile={alignMob} />
         ) : img ? (
           <div
             className="banner-bg"
-            style={{ backgroundImage: `url(${img})`, ["--banner-pos" as string]: alignPos(videoAlign) } as CSSProperties}
+            style={{ backgroundImage: `url(${img})`, ...posVars(alignDesk, alignMob) }}
           />
         ) : null}
         {copy}

@@ -59,8 +59,10 @@ export type BannerData = {
   videoEnabled?: boolean;
   /** Показывать ли подпись на баннере (бренд / заголовок / CTA). По умолчанию скрыта. */
   copyVisible?: boolean;
-  /** К какой грани баннера прижать видео: "top" | "center" | "bottom". По умолчанию "top". */
+  /** К какой грани баннера прижать обложку на компьютере: "top" | "center" | "bottom". По умолчанию "top". */
   videoAlign?: "top" | "center" | "bottom";
+  /** Выравнивание обложки на телефоне (отдельная настройка). Не задано — как на компьютере. */
+  videoAlignMobile?: "top" | "center" | "bottom";
   brand: Localized;
   title: Localized;
   cta: Localized;

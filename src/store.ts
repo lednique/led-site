@@ -113,6 +113,7 @@ function bannerFromRow(raw: SettingsRow["banner"] | undefined, fallback: BannerD
     videoEnabled,
     copyVisible: raw.copyVisible ?? fallback.copyVisible ?? defaultSite.banner.copyVisible,
     videoAlign: raw.videoAlign ?? fallback.videoAlign ?? defaultSite.banner.videoAlign,
+    videoAlignMobile: raw.videoAlignMobile ?? fallback.videoAlignMobile ?? defaultSite.banner.videoAlignMobile,
     brand: raw.brand ?? fallback.brand,
     title: raw.title ?? fallback.title,
     cta: raw.cta ?? fallback.cta,
