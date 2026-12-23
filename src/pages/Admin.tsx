@@ -357,14 +357,24 @@ export function AdminPage() {
                 onChange={(e) => patchSite({ banner: { ...data.banner, url: e.target.value } })}
               />
             </Field>
-            <Field label="Видео баннера">
-              <TextInput
-                placeholder="ссылка https://kinescope.io/… или код <iframe…> — просто вставь"
-                value={data.banner.video ?? ""}
-                onChange={(e) => patchSite({ banner: { ...data.banner, video: e.target.value } })}
+            <label className="ad-check">
+              <input
+                type="checkbox"
+                checked={data.banner.videoEnabled === true}
+                onChange={(e) => patchSite({ banner: { ...data.banner, videoEnabled: e.target.checked } })}
               />
-            </Field>
-            <Field label="Выравнивание видео">
+              Видео на баннере вместо картинки
+            </label>
+            {data.banner.videoEnabled === true && (
+              <Field label="Видео баннера">
+                <TextInput
+                  placeholder="ссылка https://kinescope.io/… или код <iframe…> — просто вставь"
+                  value={data.banner.video ?? ""}
+                  onChange={(e) => patchSite({ banner: { ...data.banner, video: e.target.value } })}
+                />
+              </Field>
+            )}
+            <Field label="Выравнивание обложки">
               <select
                 className="ad-input"
                 value={data.banner.videoAlign ?? "top"}

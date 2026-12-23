@@ -138,6 +138,7 @@ export const defaultSite: SiteData = {
   banner: {
     image: "",
     video: '<iframe src="https://kinescope.io/embed/xcRsFqPRwYmPY9Cy1u9D5U" allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;" frameborder="0" allowfullscreen width="1080" height="1080"></iframe>',
+    videoEnabled: false,
     copyVisible: false,
     videoAlign: "top",
     brand: L("", ""),

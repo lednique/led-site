@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { resolveSrc } from "../media";
@@ -24,6 +25,15 @@ function alignStyle(align: VideoAlign): Record<string, string> {
   if (align === "bottom") return { top: "auto", bottom: "0", translate: "-50% 0" };
   if (align === "center") return { top: "50%", translate: "-50% -50%" };
   return { top: "0", translate: "-50% 0" };
+}
+
+/**
+ * Вертикальная позиция КАРТИНКИ/видео обложки по настройке выравнивания.
+ * Одно значение живёт в CSS-переменной --banner-pos и работает и на
+ * компьютере (центр по X), и на мобиле (там баннер обрезан слева → X = 100%).
+ */
+function alignPos(align: VideoAlign | undefined): string {
+  return align === "center" ? "50%" : align === "bottom" ? "100%" : "0%";
 }
 
 function BannerVideo({
@@ -98,12 +108,26 @@ function BannerVideo({
       </div>
     );
   }
-  return <video className={className} src={url} poster={poster || undefined} autoPlay muted loop playsInline />;
+  return (
+    <video
+      className={className}
+      src={url}
+      poster={poster || undefined}
+      autoPlay
+      muted
+      loop
+      playsInline
+      style={{ ["--banner-pos" as string]: alignPos(align) } as CSSProperties}
+    />
+  );
 }
 
 export function Banner({ data, variant }: BannerProps) {
   const { loc } = useI18n();
-  const video = (data.video ?? "").trim();
+  // Ролик включается тумблером в панели: пока он выключен, поле video
+  // (даже заполненное) не трогает баннер — показывается картинка обложки.
+  const videoAlign = data.videoAlign ?? "top";
+  const video = data.videoEnabled === true ? (data.video ?? "").trim() : "";
   // подпись (бренд / заголовок / CTA) показывается только явно: по умолчанию скрыта
   const showCopy = data.copyVisible === true;
   const blank =
@@ -145,18 +169,24 @@ export function Banner({ data, variant }: BannerProps) {
     variant === "hero" ? (
       <>
         {video ? (
-          <BannerVideo src={video} poster={img || undefined} className="banner-media" align={data.videoAlign ?? "top"} />
+          <BannerVideo src={video} poster={img || undefined} className="banner-media" align={videoAlign} />
         ) : (
-          <div className="banner-media" style={{ backgroundImage: `url(${img})` }} />
+          <div
+            className="banner-media"
+            style={{ backgroundImage: `url(${img})`, ["--banner-pos" as string]: alignPos(videoAlign) } as CSSProperties}
+          />
         )}
         {copy}
       </>
     ) : (
       <>
         {video ? (
-          <BannerVideo src={video} poster={img || undefined} className="banner-bg" align={data.videoAlign ?? "top"} />
+          <BannerVideo src={video} poster={img || undefined} className="banner-bg" align={videoAlign} />
         ) : img ? (
-          <div className="banner-bg" style={{ backgroundImage: `url(${img})` }} />
+          <div
+            className="banner-bg"
+            style={{ backgroundImage: `url(${img})`, ["--banner-pos" as string]: alignPos(videoAlign) } as CSSProperties}
+          />
         ) : null}
         {copy}
       </>

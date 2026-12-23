@@ -99,11 +99,18 @@ function isFilledBanner(banner: BannerData | undefined): boolean {
 
 function bannerFromRow(raw: SettingsRow["banner"] | undefined, fallback: BannerData): BannerData {
   if (!raw || !isFilledBanner(raw)) return fallback;
+  // Тумблер видео: явное поле videoEnabled; для старых записей без него —
+  // «в поле video что-то вписано» (пробел/пустая строка = выключено).
+  const videoEnabled =
+    typeof raw.videoEnabled === "boolean"
+      ? raw.videoEnabled
+      : typeof raw.video === "string"
+        ? raw.video.trim() !== ""
+        : (fallback.videoEnabled ?? defaultSite.banner.videoEnabled ?? false);
   return {
     image: raw.image ?? fallback.image,
-    // пустая строка = «не задано»: в базе поле может лежать как "",
-    // и оно не должно перебивать заводской дефолт (ролик Kinescope)
-    video: raw.video || fallback.video || defaultSite.banner.video,
+    video: raw.video ?? fallback.video ?? defaultSite.banner.video,
+    videoEnabled,
     copyVisible: raw.copyVisible ?? fallback.copyVisible ?? defaultSite.banner.copyVisible,
     videoAlign: raw.videoAlign ?? fallback.videoAlign ?? defaultSite.banner.videoAlign,
     brand: raw.brand ?? fallback.brand,
@@ -182,7 +189,8 @@ function readCachedSite(): SiteData | null {
       banner: {
         ...defaultSite.banner,
         ...parsed.data.banner,
-        video: parsed.data.banner?.video || defaultSite.banner.video,
+        // ролик: пустая строка — осознанно пустое поле, не подменяем дефолтом
+        video: parsed.data.banner?.video ?? defaultSite.banner.video,
       },
       pages: mergePages(parsed.data.pages, defaultSite.pages),
     };
@@ -290,7 +298,8 @@ function replaceSite(next: SiteData) {
     banner: {
       ...defaultSite.banner,
       ...next.banner,
-      video: next.banner?.video || defaultSite.banner.video,
+      // пустое поле видео не подменяем дефолтом: включение ролика — тумблер videoEnabled
+      video: next.banner?.video ?? defaultSite.banner.video,
     },
     pages: mergePages(next.pages, defaultSite.pages),
   };

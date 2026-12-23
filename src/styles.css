@@ -1222,14 +1222,16 @@ img {
   background-color: #000;
   background-repeat: no-repeat;
   background-size: cover;
-  background-position: center top;
+  /* Вертикальная привязка картинки (верх/центр/низ) — из настройки
+     «Выравнивание обложки» в панели (CSS-переменная с элемента). */
+  background-position: center var(--banner-pos, 0%);
   z-index: 0;
 }
 
 .banner--rail .banner-bg {
-  /* Десктоп: картинка прижата к верхнему краю контейнера — текст
-     (бренд / заголовок / CTA) внизу, верх картинки остаётся видимым. */
-  background-position: center top;
+  /* Десктоп: картинка прижата к выбранной грани контейнера — текст
+     (бренд / заголовок / CTA) внизу. */
+  background-position: center var(--banner-pos, 0%);
 }
 
 /* Градиент баннера TraceBase (чёрный снизу → прозрачный вверх).
@@ -1318,7 +1320,7 @@ img {
   right: 0;
   background-color: #000;
   background-repeat: no-repeat;
-  background-position: center top;
+  background-position: center var(--banner-pos, 0%);
   background-size: 100% auto;
 }
 
@@ -2044,7 +2046,8 @@ iframe.banner-media,
 iframe.banner-bg {
   width: 100%;
   height: 100%;
-  object-fit: cover; /* прямой .mp4: вся ширина, кроп по центру */
+  object-fit: cover; /* прямой .mp4: вся ширина, кроп по выбранной грани */
+  object-position: center var(--banner-pos, 0%);
   display: block;
   border: none;
   pointer-events: none; /* плеер не должен перехватывать клики баннера */
@@ -2289,10 +2292,17 @@ iframe.banner-bg {
     width: 100%;
   }
 
-  /* Картинка верхнего баннера на мобиле: во весь блок, прижата к верху,
-     без вылета за границы — размер баннера прежний (250px). */
+  /* Баннер на мобиле обрезан слева ровно там, где на компьютере он уходит
+     под карточки меню: на десктопе блок баннера (.banner-media) начинается
+     на 195px от левого края сайта, а карточки занимают 390px → под ними
+     скрыто 195px из 1205px ширины баннера (16.18%). Эти 16.18% отрезаем,
+     оставшиеся 83.82% (1010/1205) растягиваем на всю ширину экрана.
+     Тот же кроп работает и для видео (.banner-video-clip несёт .banner-bg). */
   .banner--rail .banner-bg {
-    background-position: left top;
+    left: calc(-195 / 1010 * 100%);
+    right: auto;
+    width: calc(1205 / 1010 * 100%);
+    background-position: 100% var(--banner-pos, 0%);
   }
 
   /* Текст мобильного верхнего баннера (TraceBase) кладём в тот же контейнер
